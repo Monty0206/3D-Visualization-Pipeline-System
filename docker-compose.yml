@@ -1,0 +1,107 @@
+version: '3.9'
+
+services:
+  # PostgreSQL with PostGIS
+  postgres:
+    image: postgis/postgis:15-3.4
+    container_name: pointcloud-db
+    environment:
+      POSTGRES_DB: pointcloud_db
+      POSTGRES_USER: ${DB_USER:-pointcloud}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-P0intCl0ud!2024}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pointcloud -d pointcloud_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pointcloud-net
+
+  # Redis for caching
+  redis:
+    image: redis:7-alpine
+    container_name: pointcloud-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pointcloud-net
+
+  # C++ Processing Module (built as shared library, used by API)
+  cpp-module:
+    build:
+      context: ./backend/cpp-module
+      dockerfile: Dockerfile
+    container_name: pointcloud-cpp
+    volumes:
+      - shared_data:/app/data
+    networks:
+      - pointcloud-net
+
+  # ASP.NET Core Backend API
+  api:
+    build:
+      context: ./backend/api
+      dockerfile: Dockerfile
+    container_name: pointcloud-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:5000
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=pointcloud_db;Username=${DB_USER:-pointcloud};Password=${DB_PASSWORD:-P0intCl0ud!2024}
+      - Redis__ConnectionString=redis:6379
+      - CppModule__LibraryPath=/app/lib/libpointcloud.so
+      - Storage__DataPath=/app/data
+    ports:
+      - "5000:5000"
+    volumes:
+      - shared_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cpp-module:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+    networks:
+      - pointcloud-net
+
+  # Next.js Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pointcloud-frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:5000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - pointcloud-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  shared_data:
+
+networks:
+  pointcloud-net:
+    driver: bridge

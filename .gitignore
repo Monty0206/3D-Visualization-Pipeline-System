@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.next/
+bin/
+obj/
+build/
+*.o
+*.so
+*.dll
+*.dylib
+
+# Environment
+.env
+.env.local
+.env.production
+
+# Data
+data/uploads/*
+data/processed/*
+!data/uploads/.gitkeep
+!data/processed/.gitkeep
+
+# IDE
+.vs/
+.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+postgres_data/
+redis_data/
+
+# Build artifacts
+backend/cpp-module/build/*
+!backend/cpp-module/build/.gitkeep
+
+# Logs
+*.log
+logs/
