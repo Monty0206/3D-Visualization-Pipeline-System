@@ -1,4 +1,4 @@
-# ASP.NET Core API with C++ native library
+# ASP.NET Core API with C++ native library support
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
@@ -6,15 +6,15 @@ WORKDIR /src
 COPY *.csproj .
 RUN dotnet restore
 
-# Copy source and build
+# Copy source and publish
 COPY . .
-RUN dotnet publish -c Release -o /app/publish
+RUN dotnet publish -c Release -o /app/publish /p:GenerateDocumentationFile=true
 
 # Runtime image
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
 
-# Install native dependencies for C++ module
+# Install native dependencies for C++ module + health check
 RUN apt-get update && apt-get install -y \
     libomp5 \
     curl \
@@ -24,11 +24,11 @@ RUN apt-get update && apt-get install -y \
 COPY --from=build /app/publish .
 
 # Create data directories
-RUN mkdir -p /app/data/uploads /app/data/processed
+RUN mkdir -p /app/data/uploads /app/data/processed /app/lib /app/logs
 
-# Copy C++ library from shared volume (mounted at runtime)
-# The library will be available at /app/lib/libpointcloud.so
+# C++ library will be mounted at /app/lib via Docker volume
+ENV LD_LIBRARY_PATH=/app/lib
+ENV ASPNETCORE_URLS=http://+:5000
 
 EXPOSE 5000
-ENV ASPNETCORE_URLS=http://+:5000
 ENTRYPOINT ["dotnet", "PointCloudAPI.dll"]

@@ -1,7 +1,7 @@
 version: '3.9'
 
 services:
-  # PostgreSQL with PostGIS
+  # ── PostgreSQL with PostGIS ──
   postgres:
     image: postgis/postgis:15-3.4
     container_name: pointcloud-db
@@ -22,7 +22,7 @@ services:
     networks:
       - pointcloud-net
 
-  # Redis for caching
+  # ── Redis for caching ──
   redis:
     image: redis:7-alpine
     container_name: pointcloud-redis
@@ -38,18 +38,19 @@ services:
     networks:
       - pointcloud-net
 
-  # C++ Processing Module (built as shared library, used by API)
+  # ── C++ Processing Module (builds .so, copies to shared volume) ──
   cpp-module:
     build:
       context: ./backend/cpp-module
       dockerfile: Dockerfile
     container_name: pointcloud-cpp
     volumes:
-      - shared_data:/app/data
+      - cpp_lib:/app/lib          # compiled .so output
+      - shared_data:/app/data     # shared upload data
     networks:
       - pointcloud-net
 
-  # ASP.NET Core Backend API
+  # ── ASP.NET Core Backend API ──
   api:
     build:
       context: ./backend/api
@@ -62,10 +63,12 @@ services:
       - Redis__ConnectionString=redis:6379
       - CppModule__LibraryPath=/app/lib/libpointcloud.so
       - Storage__DataPath=/app/data
+      - LD_LIBRARY_PATH=/app/lib
     ports:
       - "5000:5000"
     volumes:
-      - shared_data:/app/data
+      - cpp_lib:/app/lib:ro       # mount C++ .so (read-only)
+      - shared_data:/app/data     # upload & processed files
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,11 +80,12 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
       interval: 15s
       timeout: 10s
-      retries: 3
+      retries: 5
+      start_period: 30s
     networks:
       - pointcloud-net
 
-  # Next.js Frontend
+  # ── Next.js Frontend ──
   frontend:
     build:
       context: ./frontend
@@ -100,7 +104,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  shared_data:
+  cpp_lib:          # holds compiled libpointcloud.so
+  shared_data:      # shared upload and processed files
 
 networks:
   pointcloud-net:

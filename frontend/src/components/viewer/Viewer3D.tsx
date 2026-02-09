@@ -6,6 +6,7 @@ import { OrbitControls, GizmoHelper, GizmoViewport, Grid, Stats } from '@react-t
 import * as THREE from 'three';
 import { usePointCloudStore } from '@/store/pointCloudStore';
 import { decodePositions, decodeColors } from '@/lib/api';
+import { MeasurementTool, ClippingPlane } from './MeasurementTools';
 
 // Custom shader for high-performance point rendering with size attenuation
 const pointVertexShader = `
@@ -207,7 +208,11 @@ function EmptyScene() {
 /** Main 3D viewer component. */
 export function Viewer3D() {
   const [fps, setFPS] = useState(0);
-  const { previewData, showGrid, showAxes, backgroundColor } = usePointCloudStore();
+  const {
+    previewData, showGrid, showAxes, backgroundColor,
+    measureMode, setMeasureMode, setLastMeasurement, lastMeasurement,
+    clippingEnabled, clippingAxis, clippingPosition,
+  } = usePointCloudStore();
 
   return (
     <div className="w-full h-full relative">
@@ -264,6 +269,16 @@ export function Viewer3D() {
 
         {/* Point Cloud or Placeholder */}
         {previewData ? <PointCloudMesh /> : <EmptyScene />}
+
+        {/* Measurement Tool (click-to-measure distance) */}
+        <MeasurementTool enabled={measureMode} onMeasurement={setLastMeasurement} />
+
+        {/* Clipping Plane */}
+        <ClippingPlane
+          enabled={clippingEnabled}
+          axis={clippingAxis}
+          position={clippingPosition}
+        />
       </Canvas>
 
       {/* FPS Counter */}
@@ -277,6 +292,31 @@ export function Viewer3D() {
           </span>
         )}
       </div>
+
+      {/* Measurement Toolbar */}
+      <div className="absolute top-4 right-4 z-10 flex flex-col gap-1.5">
+        <button
+          onClick={() => setMeasureMode(!measureMode)}
+          className={`p-2 rounded-lg border transition-all ${
+            measureMode
+              ? 'bg-blue-600/20 border-blue-500/50 text-blue-400'
+              : 'bg-[var(--bg-secondary)]/80 border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+          title="Measure distance (click two points)"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M2 12h5l3-9 4 18 3-9h5" />
+          </svg>
+        </button>
+      </div>
+
+      {/* Measurement Result */}
+      {lastMeasurement !== null && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 stat-badge">
+          <span className="text-yellow-400 font-bold">{lastMeasurement.toFixed(3)} m</span>
+          <span className="text-[var(--text-secondary)] ml-2">distance</span>
+        </div>
+      )}
 
       {/* Empty state message */}
       {!previewData && (

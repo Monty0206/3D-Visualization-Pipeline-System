@@ -30,6 +30,13 @@ interface PointCloudState {
   showAxes: boolean;
   backgroundColor: string;
 
+  // Measurement tools
+  measureMode: boolean;
+  lastMeasurement: number | null;
+  clippingEnabled: boolean;
+  clippingAxis: 'x' | 'y' | 'z';
+  clippingPosition: number;
+
   // Viewer settings (grouped for StatsPanel)
   viewerSettings: ViewerSettings;
 
@@ -52,6 +59,12 @@ interface PointCloudState {
   setBackgroundColor: (color: string) => void;
   setViewerSettings: (settings: Partial<ViewerSettings>) => void;
   setError: (error: string | null) => void;
+  // Measurement tools
+  setMeasureMode: (enabled: boolean) => void;
+  setLastMeasurement: (distance: number | null) => void;
+  setClippingEnabled: (enabled: boolean) => void;
+  setClippingAxis: (axis: 'x' | 'y' | 'z') => void;
+  setClippingPosition: (position: number) => void;
 }
 
 const defaultViewerSettings: ViewerSettings = {
@@ -79,6 +92,11 @@ export const usePointCloudStore = create<PointCloudState>()((set, get) => ({
   showAxes: defaultViewerSettings.showAxes,
   backgroundColor: '#0f172a',
   viewerSettings: { ...defaultViewerSettings },
+  measureMode: false,
+  lastMeasurement: null,
+  clippingEnabled: false,
+  clippingAxis: 'z',
+  clippingPosition: 0,
 
   // Actions
   fetchDatasets: async () => {
@@ -201,4 +219,9 @@ export const usePointCloudStore = create<PointCloudState>()((set, get) => ({
     };
   }),
   setError: (error: string | null) => set({ error }),
+  setMeasureMode: (enabled: boolean) => set({ measureMode: enabled, lastMeasurement: null }),
+  setLastMeasurement: (distance: number | null) => set({ lastMeasurement: distance }),
+  setClippingEnabled: (enabled: boolean) => set({ clippingEnabled: enabled }),
+  setClippingAxis: (axis: 'x' | 'y' | 'z') => set({ clippingAxis: axis }),
+  setClippingPosition: (position: number) => set({ clippingPosition: position }),
 }));
